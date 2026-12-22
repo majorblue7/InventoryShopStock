@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>ShopStock — Shop Inventory</title>
+<style>
+:root{
+  --bg:#f3f4f6; --panel:#fff; --border:#e5e7eb; --text:#111827; --muted:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --green:#059669; --green-soft:#ecfdf5;
+  --amber:#d97706; --amber-soft:#fffbeb; --red:#dc2626; --red-soft:#fef2f2;
+  --sidebar:#111827; --radius:12px;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit}
+#app{display:flex;min-height:100vh}
+/* ---------- sidebar ---------- */
+.sidebar{width:220px;background:var(--sidebar);color:#e5e7eb;display:flex;flex-direction:column;flex-shrink:0;position:sticky;top:0;height:100vh}
+.logo{padding:20px 20px 16px;font-size:18px;font-weight:700;color:#fff;letter-spacing:.2px}
+.logo span{color:#818cf8}
+.nav{display:flex;flex-direction:column;gap:2px;padding:8px 10px;flex:1;overflow:auto}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:#9ca3af;text-align:left;font-weight:500}
+.nav button:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav button.active{background:var(--accent);color:#fff}
+.nav .badge{margin-left:auto;background:var(--red);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px}
+.sidefoot{padding:14px 20px;font-size:11px;color:#6b7280;border-top:1px solid rgba(255,255,255,.08)}
+/* ---------- main ---------- */
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;gap:14px;padding:16px 24px;background:var(--panel);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+.topbar h1{font-size:18px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:#fff;color:var(--text);border-radius:8px;padding:8px 14px;font-weight:600;box-shadow:var(--shadow)}
+.btn:hover{background:#f9fafb}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#4338ca}
+.btn.danger{background:#fff;border-color:#fecaca;color:var(--red)}
+.btn.danger:hover{background:var(--red-soft)}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:6px}
+.btn.icon{padding:6px 9px}
+.content{padding:24px;max-width:1200px;width:100%;margin:0 auto}
+.view{display:none}
+.view.active{display:block}
+/* ---------- cards / stats ---------- */
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card .cardhead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:20px}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+.stat .label{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.stat .value{font-size:28px;font-weight:800;margin-top:4px}
+.stat.warn .value{color:var(--amber)}
+.stat.bad .value{color:var(--red)}
+.stat.good .value{color:var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+/* ---------- tables ---------- */
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);background:#fafafa}
+td{padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr:hover{background:#f9fafb}
+tbody tr:last-child td{border-bottom:0}
+tr.low{background:var(--amber-soft)}
+tr.out{background:var(--red-soft)}
+tr.low:hover,tr.out:hover{filter:brightness(.98)}
+.pname{font-weight:600}
+.psku{color:var(--muted);font-size:12px}
+.qtycell{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.qtycell button{width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:#fff;font-weight:700;line-height:1}
+.qtycell button:hover{background:var(--accent-soft);border-color:var(--accent)}
+.qtycell .qty{font-weight:700;min-width:34px;text-align:center}
+.badge2{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
+.b-green{background:var(--green-soft);color:var(--green)}
+.b-amber{background:var(--amber-soft);color:var(--amber)}
+.b-red{background:var(--red-soft);color:var(--red)}
+.b-gray{background:#f3f4f6;color:var(--muted)}
+.b-blue{background:var(--accent-soft);color:var(--accent)}
+/* ---------- toolbar ---------- */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.toolbar input[type=text],.toolbar input[type=search]{flex:1;min-width:180px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:#fff}
+.toolbar select{padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#fff}
+.chk{display:flex;align-items:center;gap:6px;color:var(--muted);font-weight:600;white-space:nowrap}
+/* ---------- empty ---------- */
+.empty{padding:48px 20px;text-align:center;color:var(--muted)}
+.empty .big{font-size:40px;margin-bottom:8px}
+.empty p{margin:6px 0 14px}
+/* ---------- modal ---------- */
+.overlay{position:fixed;inset:0;background:rgba(17,24,39,.55);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:50;overflow:auto}
+.overlay.show{display:flex}
+.modal{background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.3);width:100%;max-width:560px}
+.modal.wide{max-width:720px}
+.modal .mhead{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+.modal .mhead h2{margin:0;font-size:16px}
+.modal .mbody{padding:20px}
+.modal .mfoot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--border);background:#fafafa;border-radius:0 0 14px 14px}
+.xbtn{border:0;background:none;font-size:20px;color:var(--muted);line-height:1;padding:2px 6px}
+/* ---------- forms ---------- */
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .full{grid-column:1/-1}
+.form label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+.form input,.form select,.form textarea{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#fff}
+.form textarea{resize:vertical;min-height:60px}
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+/* ---------- toast ---------- */
+#toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{background:#111827;color:#fff;padding:10px 18px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-weight:600;animation:pop .18s ease}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* ---------- misc ---------- */
+.muted{color:var(--muted)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.money{white-space:nowrap}
+a{color:var(--accent)}
+.rowactions{display:flex;gap:6px;justify-content:flex-end}
+.sectionnote{background:var(--accent-soft);border:1px solid #c7d2fe;color:#3730a3;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px}
+textarea.csvout{width:100%;min-height:220px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;border:1px solid var(--border);border-radius:8px;padding:10px}
+/* ---------- mobile ---------- */
+@media(max-width:820px){
+  #app{flex-direction:column}
+  .sidebar{width:100%;height:auto;position:static;flex-direction:column}
+  .logo{padding:14px 16px 6px}
+  .nav{flex-direction:row;overflow-x:auto;padding:8px 12px 12px;gap:6px}
+  .nav button{width:auto;white-space:nowrap;padding:8px 12px}
+  .sidefoot{display:none}
+  .content{padding:14px}
+  .topbar{padding:12px 14px}
+  .form{grid-template-columns:1fr}
+  td,th{padding:8px 10px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="logo">Shop<span>Stock</span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidefoot">v1 · data stored in this browser<br/>Export from Data tab to back up</div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <h1 id="viewTitle">Dashboard</h1>
+      <button class="btn primary" data-action="newPart">＋ Add Part</button>
+    </header>
+    <div class="content">
+      <section class="view" id="view-dashboard"></section>
+      <section class="view" id="view-parts"></section>
+      <section class="view" id="view-movements"></section>
+      <section class="view" id="view-jobs"></section>
+      <section class="view" id="view-reorder"></section>
+      <section class="view" id="view-data"></section>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ================= state ================= */
+const LS_KEY = "***";
+let state = load() || { parts: [], movements: [], jobs: [], seeded: false };
+let currentView = "dashboard";
+const filters = { q: "", cat: "", low: false };
+const reorderSel = new Set();
+
+function load(){ try{ const raw = localStorage.getItem(LS_KEY); if(!raw) return null; const s = JSON.parse(raw); if(!Array.isArray(s.parts)) return null; return s; }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("Storage error: " + e.message); } }
+function uid(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "id" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function money(n){ const x = Number(n); return isFinite(x) ? "$" + x.toFixed(2) : "—"; }
+function fmtDate(ts){ return new Date(ts).toLocaleString(undefined, { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" }); }
+function partById(id){ return state.parts.find(p => p.id === id); }
+function jobById(id){ return state.jobs.find(j => j.id === id); }
+function isLow(p){ return p.qty <= Number(p.reorderPoint || 0); }
+function isOut(p){ return p.qty <= 0; }
+
+/* ================= helpers ================= */
+function csvCell(v){ v = String(v ?? ""); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCSV(rows){ return rows.map(r => r.map(csvCell).join(",")).join("\r\n"); }
+function download(name, text, type){
+  const blob = new Blob([text], { type: type || "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function toast(msg){
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  document.getElementById("toasts").appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+function daysAgo(n){ return Date.now() - n * 86400000; }
+
+/* ================= nav / router ================= */
+const VIEWS = [
+  { id: "dashboard",  label: "Dashboard",   icon: "📊" },
+  { id: "parts",      label: "Parts",       icon: "📦" },
+  { id: "movements",  label: "Stock Log",   icon: "🕒" },
+  { id: "jobs",       label: "Jobs",        icon: "🧾" },
+  { id: "reorder",    label: "Reorder",     icon: "🛒" },
+  { id: "data",       label: "Data",        icon: "💾" },
+];
+function renderNav(){
+  const lowCount = state.parts.filter(isLow).length;
+  document.getElementById("nav").innerHTML = VIEWS.map(v =>
+    `<button data-action="nav" data-view="${v.id}" class="${v.id === currentView ? "active" : ""}">
+       <span>${v.icon}</span><span>${v.label}</span>
+       ${v.id === "reorder" && lowCount ? `<span class="badge">${lowCount}</span>` : ""}
+     </button>`).join("");
+}
+function showView(id){
+  currentView = id;
+  document.querySelectorAll(".view").forEach(s => s.classList.remove("active"));
+  document.getElementById("view-" + id).classList.add("active");
+  document.getElementById("viewTitle").textContent =
+    VIEWS.find(v => v.id === id)?.label || "ShopStock";
+  renderNav();
+  render();
+}
+function render(){
+  renderNav();
+  ({ dashboard: renderDashboard, parts: renderParts, movements: renderMovements,
+     jobs: renderJobs, reorder: renderReorder, data: renderData }[currentView] || (() => {}))();
+}
+
+/* ================= dashboard ================= */
+function renderDashboard(){
+  const el = document.getElementById("view-dashboard");
+  const parts = state.parts;
+  const units = parts.reduce((s, p) => s + Number(p.qty || 0), 0);
+  const low = parts.filter(isLow), out = parts.filter(isOut);
+  const openJobs = state.jobs.filter(j => j.status !== "done");
+  const recent = [...state.movements].sort((a, b) => b.ts - a.ts).slice(0, 8);
+
+  let html = `<div class="stats">
+    <div class="stat"><div class="label">Parts (SKUs)</div><div class="value">${parts.length}</div></div>
+    <div class="stat"><div class="label">Units on hand</div><div class="value">${units}</div></div>
+    <div class="stat ${low.length ? "warn" : "good"}"><div class="label">Low stock</div><div class="value">${low.length}</div></div>
+    <div class="stat ${out.length ? "bad" : "good"}"><div class="label">Out of stock</div><div class="value">${out.length}</div></div>
+    <div class="stat"><div class="label">Open jobs</div><div class="value">${openJobs.length}</div></div>
+  </div>`;
+
+  if (!parts.length){
+    html += `<div class="card"><div class="empty">
+      <div class="big">📦</div><b>Welcome to ShopStock</b>
+      <p>Track your shop inventory, tie parts to jobs, and build TVH reorder lists.</p>
+      <button class="btn primary" data-action="newPart">＋ Add your first part</button>
+      <button class="btn" data-action="loadDemo">Load demo data</button>
+    </div></div>`;
+    el.innerHTML = html; return;
+  }
+
+  html += `<div class="grid2">
+    <div class="card"><div class="cardhead">Recent stock activity</div>
+      ${recent.length ? `<table><tbody>${recent.map(m => {
+        const p = partById(m.partId);
+        const sign = m.type === "out" ? "−" : m.type === "in" ? "+" : "=";
+        return `<tr><td>${fmtDate(m.ts)}</td><td>${esc(p ? p.name : "(deleted)")}</td>
+          <td class="mono">${sign}${Math.abs(m.qty)}</td><td class="muted">${esc(m.reason || m.type)}</td></tr>`;
+      }).join("")}</tbody></table>` : `<div class="empty">No movements yet</div>`}
+    </div>
+    <div class="card"><div class="cardhead">Needs reorder <button class="btn sm" data-action="nav" data-view="reorder">View all</button></div>
+      ${low.length ? `<table><tbody>${low.slice(0, 6).map(p =>
+        `<tr class="${isOut(p) ? "out" : "low"}"><td>${esc(p.name)}<div class="psku">${esc(p.sku || "")}</div></td>
+         <td class="qtycell"><span class="qty">${p.qty}</span></td>
+         <td><span class="badge2 ${isOut(p) ? "b-red" : "b-amber"}">${isOut(p) ? "OUT" : "LOW"}</span></td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">Everything is above reorder point 🎉</div>`}
+    </div>
+  </div>`;
+  el.innerHTML = html;
+}
+
+/* ================= parts ================= */
+function renderParts(){
+  const el = document.getElementById("view-parts");
+  const cats = [...new Set(state.parts.map(p => p.category).filter(Boolean))].sort();
+  el.innerHTML = `<div class="toolbar">
+    <input type="search" id="partSearch" placeholder="Search name, SKU, TVH #…" value="${esc(filters.q)}">
+    <select id="catFilter"><option value="">All categories</option>${cats.map(c =>
+      `<option ${c === filters.cat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+    <label class="chk"><input type="checkbox" id="lowOnly" ${filters.low ? "checked" : ""}> Low stock only</label>
+    <span class="muted" id="partsCount"></span>
+  </div><div id="partsTableWrap"></div>`;
+  renderPartsTable();
+}
+
+function renderPartsTable(){
+  const wrap = document.getElementById("partsTableWrap");
+  if (!wrap) return;
+  const q = filters.q.toLowerCase();
+  const rows = state.parts.filter(p => {
+    const hit = !q || [p.name, p.sku, p.tvhPartNo, p.category, p.location].some(v => String(v || "").toLowerCase().includes(q));
+    return hit && (!filters.cat || p.category === filters.cat) && (!filters.low || isLow(p));
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  const countEl = document.getElementById("partsCount");
+  if (countEl) countEl.textContent = `${rows.length} of ${state.parts.length}`;
+
+  if (!state.parts.length){
+    wrap.innerHTML = `<div class="card"><div class="empty"><div class="big">📦</div>No parts yet.
+      <p>Add a part or load demo data to explore.</p>
+      <button class="btn primary" data-action="newPart">＋ Add Part</button>
+      <button class="btn" data-action="loadDemo">Load demo data</button></div></div>`;
+    return;
+  }
+
+  wrap.innerHTML = `<div class="card" style="overflow-x:auto"><table>
+    <thead><tr><th>Part</th><th>Category</th><th>Location</th><th>On hand</th><th>Reorder at</th><th>Cost</th><th>Status</th><th></th></tr></thead>
+    <tbody>${rows.map(p => {
+      const low = isLow(p), out = isOut(p);
+      return `<tr class="${out ? "out" : low ? "low" : ""}">
+        <td><div class="pname">${esc(p.name)}</div><div class="psku">${esc(p.sku || "no SKU")}${p.tvhPartNo ? " · TVH " + esc(p.tvhPartNo) : ""}</div></td>
+        <td>${esc(p.category || "—")}</td><td>${esc(p.location || "—")}</td>
+        <td><div class="qtycell">
+          <button data-action="dec" data-id="${p.id}" title="Remove 1">−</button>
+          <span class="qty">${p.qty}</span>
+          <button data-action="inc" data-id="${p.id}" title="Add 1">＋</button>
+        </div></td>
+        <td>${p.reorderPoint || 0}</td>
+        <td class="money">${money(p.unitCost)}</td>
+        <td><span class="badge2 ${out ? "b-red" : low ? "b-amber" : "b-green"}">${out ? "OUT" : low ? "LOW" : "OK"}</span></td>
+        <td><div class="rowactions">
+          <button class="btn sm" data-action="adjust" data-id="${p.id}">Adjust…</button>
+          <button class="btn sm" data-action="editPart" data-id="${p.id}">Edit</button>
+          <button class="btn sm danger" data-action="delPart" data-id="${p.id}">✕</button>
+        </div></td>
+      </tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+/* ================= part form ================= */
+function partModal(id){
+  const p = id ? partById(id) : null;
+  openModal(p ? "Edit part" : "Add part", `
+    <form class="form" data-form="part" data-id="${p ? p.id : ""}">
+      <div class="full"><label>Part name *</label><input name="name" required value="${esc(p?.name || "")}" placeholder="e.g. Hydraulic Filter HF-20x10"></div>
+      <div><label>SKU / internal #</label><input name="sku" value="${esc(p?.sku || "")}" placeholder="FLT-2010"></div>
+      <div><label>TVH part #</label><input name="tvhPartNo" value="${esc(p?.tvhPartNo || "")}" placeholder="4234123"></div>
+      <div><label>Category</label><input name="category" value="${esc(p?.category || "")}" placeholder="Filters, Hydraulics…" list="catlist"><datalist id="catlist">${[...new Set(state.parts.map(x => x.category).filter(Boolean))].map(c => `<option>${esc(c)}</option>`).join("")}</datalist></div>
+      <div><label>Bin / location</label><input name="location" value="${esc(p?.location || "")}" placeholder="A-3-12"></div>
+      <div><label>Qty on hand</label><input name="qty" type="number" step="any" value="${p ? p.qty : 0}"></div>
+      <div><label>Reorder point</label><input name="reorderPoint" type="number" step="1" value="${p ? p.reorderPoint : 0}" placeholder="When to reorder"></div>
+      <div><label>Unit cost ($)</label><input name="unitCost" type="number" step="0.01" value="${p?.unitCost ?? ""}"></div>
+      <div><label>Sell price ($)</label><input name="sellPrice" type="number" step="0.01" value="${p?.sellPrice ?? ""}"></div>
+      <div class="full"><label>Supplier</label><input name="supplier" value="${esc(p?.supplier || "TVH")}" placeholder="TVH"></div>
+      <div class="full"><label>Notes</label><textarea name="notes">${esc(p?.notes || "")}</textarea></div>
+    </form>`,
+    `<button class="btn" data-action="closeModal">Cancel</button>
+     <button class="btn primary" data-action="submit">Save</button>`,
+    "part");
+}
+function submitPart(form){
+  const f = new FormData(form);
+  const data = {
+    name: String(f.get("name") || "").trim(),
+    sku: String(f.get("sku") || "").trim(),
+    tvhPartNo: String(f.get("tvhPartNo") || "").trim(),
+    category: String(f.get("category") || "").trim(),
+    location: String(f.get("location") || "").trim(),
+    qty: Number(f.get("qty") || 0),
+    reorderPoint: Number(f.get("reorderPoint") || 0),
+    unitCost: Number(f.get("unitCost") || 0),
+    sellPrice: Number(f.get("sellPrice") || 0),
+    supplier: String(f.get("supplier") || "").trim(),
+    notes: String(f.get("notes") || "").trim(),
+  };
+  if (!data.name){ toast("Part name is required"); return; }
+  const id = form.dataset.id;
+  if (id){
+    const p = partById(id);
+    const oldQty = p.qty, newQty = data.qty;
+    Object.assign(p, data, { updatedAt: Date.now() });
+    if (newQty !== oldQty) state.movements.push({ id: uid(), partId: id, type: "adjust", qty: newQty - oldQty, reason: "Edited part record", ts: Date.now() });
+    toast("Part updated");
+  } else {
+    const p = { id: uid(), ...data, createdAt: Date.now(), updatedAt: Date.now() };
+    state.parts.push(p);
+    if (data.qty > 0) state.movements.push({ id: uid(), partId: p.id, type: "in", qty: data.qty, reason: "Initial stock", ts: Date.now() });
+    toast("Part added");
+  }
+  save(); closeModal(); render();
+}
+
+/* ================= stock adjust ================= */
+function adjustModal(id, dir){
+  const p = partById(id); if (!p) return;
+  openModal(`Adjust stock — ${p.name}`, `
+    <form class="form" data-form="adjust" data-id="${id}">
+      <div class="full muted">Current on hand: <b>${p.qty}</b></div>
+      <div><label>Action</label><select name="type">
+        <option value="in" ${dir === "in" ? "selected" : ""}>Receive / add</option>
+        <option value="out" ${dir === "out" ? "selected" : ""}>Use / remove</option>
+        <option value="set">Set exact count</option>
+      </select></div>
+      <div><label>Quantity</label><input name="qty" type="number" step="any" min="0" value="${dir ? 1 : ""}"></div>
+      <div><label>Reason</label><select name="reason">
+        ${["Used on job", "Received", "Return to stock", "Damaged / scrap", "Cycle count", "Other"].map(r => `<option>${r}</option>`).join("")}
+      </select></div>
+      <div><label>Job</label><select name="jobId"><option value="">— none —</option>
+        ${state.jobs.map(j => `<option value="${j.id}">${esc(j.number)} — ${esc(j.name)}</option>`).join("")}</select></div>
+      <div class="full"><label>Note</label><input name="note" placeholder="optional"></div>
+    </form>`,
+    `<button class="btn" data-action="closeModal">Cancel</button>
+     <button class="btn primary" data-action="submit">Apply</button>`,
+    "adjust");
+}
+function submitAdjust(form){
+  const p = partById(form.dataset.id); if (!p) return;
+  const f = new FormData(form);
+  const type = f.get("type");
+  let qty = Number(f.get("qty") || 0);
+  if (type === "set"){
+    if (!isFinite(qty)){ toast("Enter a count"); return; }
+    qty = qty - p.qty; // delta
+    if (qty === 0){ toast("No change"); closeModal(); return; }
+  }
+  if (qty <= 0 && type !== "out"){ toast("Quantity must be > 0"); return; }
+  const delta = type === "out" ? -qty : qty;
+  p.qty = Math.max(0, p.qty + delta);
+  p.updatedAt = Date.now();
+  state.movements.push({
+    id: uid(), partId: p.id, type,
+    qty: Math.abs(delta),
+    signedDelta: delta,
+    reason: [f.get("reason"), f.get("note")].filter(Boolean).join(" — "),
+    jobId: f.get("jobId") || "",
+    ts: Date.now(),
+  });
+  save(); closeModal(); render();
+  toast(`${p.name}: ${p.qty} on hand`);
+}
+
+/* ================= movements ================= */
+function renderMovements(){
+  const el = document.getElementById("view-movements");
+  const list = [...state.movements].sort((a, b) => b.ts - a.ts).slice(0, 300);
+  let html = `<div class="card" style="overflow-x:auto"><table>
+    <thead><tr><th>When</th><th>Part</th><th>Change</th><th>Reason</th><th>Job</th></tr></thead><tbody>`;
+  if (!list.length) html += `<tr><td colspan="5"><div class="empty">No stock movements yet. Use +/− on the Parts tab.</div></td></tr>`;
+  else html += list.map(m => {
+    const p = partById(m.partId);
+    const j = m.jobId ? jobById(m.jobId) : null;
+    const cls = m.type === "out" ? "b-red" : m.type === "in" ? "b-green" : "b-gray";
+    const sign = m.type === "out" ? "−" : m.type === "in" ? "+" : (m.signedDelta > 0 ? "+" : "");
+    return `<tr><td class="muted">${fmtDate(m.ts)}</td>
+      <td>${esc(p ? p.name : "(deleted)")}</td>
+      <td><span class="badge2 ${cls}">${sign}${Math.abs(m.qty)}</span></td>
+      <td>${esc(m.reason || m.type)}</td>
+      <td>${j ? `<a href="#" data-action="viewJob" data-id="${j.id}">${esc(j.number)}</a>` : "—"}</td></tr>`;
+  }).join("");
+  html += `</tbody></table></div>
+    <p class="muted" style="margin-top:10px">Showing latest ${list.length} movements.</p>`;
+  el.innerHTML = html;
+}
+
+/* ================= jobs ================= */
+function renderJobs(){
+  const el = document.getElementById("view-jobs");
+  let html = `<div class="toolbar"><span class="muted">${state.jobs.length} jobs</span>
+    <button class="btn primary" data-action="newJob">＋ Add Job</button></div>`;
+  if (!state.jobs.length){
+    html += `<div class="card"><div class="empty"><div class="big">🧾</div>No jobs yet
+      <p>Add jobs to tie parts usage to work, then export line items for QuickBooks.</p></div></div>`;
+    el.innerHTML = html; return;
+  }
+  html += `<div class="card" style="overflow-x:auto"><table>
+    <thead><tr><th>Job #</th><th>Job</th><th>Customer</th><th>Status</th><th>Parts used</th><th>monday.com</th><th></th></tr></thead><tbody>
+    ${state.jobs.map(j => {
+      const used = state.movements.filter(m => m.jobId === j.id && m.type === "out").length;
+      return `<tr>
+        <td class="mono"><a href="#" data-action="viewJob" data-id="${j.id}">${esc(j.number)}</a></td>
+        <td>${esc(j.name)}</td><td>${esc(j.customer || "—")}</td>
+        <td><span class="badge2 ${j.status === "done" ? "b-gray" : "b-blue"}">${j.status === "done" ? "Done" : "Open"}</span></td>
+        <td>${used} line${used === 1 ? "" : "s"}</td>
+        <td>${j.mondayUrl ? `<a href="${esc(j.mondayUrl)}" target="_blank" rel="noopener">Open ↗</a>` : "—"}</td>
+        <td><div class="rowactions">
+          <button class="btn sm" data-action="editJob" data-id="${j.id}">Edit</button>
+          <button class="btn sm danger" data-action="delJob" data-id="${j.id}">✕</button>
+        </div></td></tr>`;
+    }).join("")}</tbody></table></div>`;
+  el.innerHTML = html;
+}
+
+function jobModal(id){
+  const j = id ? jobById(id) : null;
+  openModal(j ? "Edit job" : "Add job", `
+    <form class="form" data-form="job" data-id="${j ? j.id : ""}">
+      <div><label>Job # *</label><input name="number" required value="${esc(j?.number || "")}" placeholder="JOB-1042"></div>
+      <div><label>Status</label><select name="status">
+        <option value="open" ${j?.status !== "done" ? "selected" : ""}>Open</option>
+        <option value="done" ${j?.status === "done" ? "selected" : ""}>Done</option></select></div>
+      <div class="full"><label>Job name *</label><input name="name" required value="${esc(j?.name || "")}" placeholder="Forklift 12 — 250hr service"></div>
+      <div><label>Customer</label><input name="customer" value="${esc(j?.customer || "")}"></div>
+      <div class="full"><label>monday.com item URL <span class="muted">(optional)</span></label>
+        <input name="mondayUrl" value="${esc(j?.mondayUrl || "")}" placeholder="https://company.monday.com/boards/…/items/…"></div>
+      <p class="hint full">Paste the monday.com item URL so techs can jump straight to the job. (Live two-way sync with monday.com is a phase-2 add-on — it needs an API token.)</p>
+    </form>`,
+    `<button class="btn" data-action="closeModal">Cancel</button>
+     <button class="btn primary" data-action="submit">Save</button>`,
+    "job");
+}
+function submitJob(form){
+  const f = new FormData(form);
+  const data = {
+    number: String(f.get("number") || "").trim(),
+    name: String(f.get("name") || "").trim(),
+    customer: String(f.get("customer") || "").trim(),
+    status: f.get("status"),
+    mondayUrl: String(f.get("mondayUrl") || "").trim(),
+  };
+  if (!data.number || !data.name){ toast("Job # and name are required"); return; }
+  const id = form.dataset.id;
+  if (id) Object.assign(jobById(id), data);
+  else state.jobs.push({ id: uid(), ...data });
+  save(); closeModal(); render(); toast("Job saved");
+}
+
+function jobDetail(id){
+  const j = jobById(id); if (!j) return;
+  const usedMap = {};
+  state.movements.filter(m => m.jobId === id && m.type === "out")
+    .forEach(m => { usedMap[m.partId] = (usedMap[m.partId] || 0) + Number(m.qty); });
+  const lines = Object.entries(usedMap).map(([pid, qty]) => {
+    const p = partById(pid);
+    const price = p ? (p.sellPrice || p.unitCost) : 0;
+    return { p, qty, price, total: qty * price };
+  });
+  const total = lines.reduce((s, l) => s + l.total, 0);
+  openModal(`${j.number} — ${j.name}`, `
+    <p class="muted" style="margin-top:0">Customer: <b>${esc(j.customer || "—")}</b> ·
+      Status: <b>${j.status === "done" ? "Done" : "Open"}</b>
+      ${j.mondayUrl ? ` · <a href="${esc(j.mondayUrl)}" target="_blank" rel="noopener">monday.com ↗</a>` : ""}</p>
+    ${lines.length ? `<table style="margin-bottom:12px">
+      <thead><tr><th>Part</th><th>Qty used</th><th>Price</th><th>Amount</th></tr></thead><tbody>
+      ${lines.map(l => `<tr><td>${esc(l.p ? l.p.name : "(deleted)")}${l.p?.sku ? ` <span class="psku">${esc(l.p.sku)}</span>` : ""}</td>
+        <td>${l.qty}</td><td class="money">${money(l.price)}</td><td class="money">${money(l.total)}</td></tr>`).join("")}
+      <tr><td colspan="3" style="text-align:right;font-weight:700">Total</td><td class="money" style="font-weight:800">${money(total)}</td></tr>
+      </tbody></table>` : `<p class="muted">No parts used on this job yet. Pick the job when adjusting stock on the Parts tab.</p>`}
+    <div class="rowactions" style="justify-content:flex-start">
+      <button class="btn primary" data-action="exportQBO" data-id="${id}" ${lines.length ? "" : "disabled"}>Export for QuickBooks (CSV)</button>
+      <button class="btn" data-action="editJob" data-id="${id}">Edit job</button>
+    </div>`,
+    `<button class="btn" data-action="closeModal">Close</button>`, null);
+}
+function exportQBO(jobId){
+  const j = jobById(jobId); if (!j) return;
+  const usedMap = {};
+  state.movements.filter(m => m.jobId === jobId && m.type === "out")
+    .forEach(m => { usedMap[m.partId] = (usedMap[m.partId] || 0) + Number(m.qty); });
+  const rows = [["Job #", "Customer", "Date", "Item", "Description", "Qty", "Unit Price", "Amount"]];
+  Object.entries(usedMap).forEach(([pid, qty]) => {
+    const p = partById(pid);
+    const price = p ? (p.sellPrice || p.unitCost) : 0;
+    rows.push([j.number, j.customer, new Date().toISOString().slice(0, 10),
+      p ? (p.sku || p.name) : "(deleted)", p ? p.name : "", qty, price.toFixed(2), (qty * price).toFixed(2)]);
+  });
+  download(`QBO_${j.number.replace(/[^A-Za-z0-9_-]/g, "_")}.csv`, toCSV(rows));
+  toast("CSV downloaded — map columns in QuickBooks import");
+}
+
+/* ================= reorder ================= */
+function renderReorder(){
+  const el = document.getElementById("view-reorder");
+  const low = state.parts.filter(isLow).sort((a, b) => (a.qty - a.reorderPoint) - (b.qty - b.reorderPoint));
+  let html = `<div class="sectionnote">🛒 <b>TVH reorder list.</b> Parts at or below their reorder point appear here.
+    Tick the ones to order, then generate a CSV to upload to TVH (or send to your TVH rep).
+    <b>Phase 2:</b> with API credentials from TVH we can place orders and pull stock/price automatically via TVH Exchange.</div>`;
+  if (!low.length){
+    html += `<div class="card"><div class="empty"><div class="big">✅</div>Nothing to reorder — all parts are above their reorder point.</div></div>`;
+    el.innerHTML = html; return;
+  }
+  html += `<div class="card" style="overflow-x:auto"><table>
+    <thead><tr><th></th><th>Part</th><th>On hand</th><th>Reorder at</th><th>Suggested qty</th><th>TVH #</th></tr></thead><tbody>
+    ${low.map(p => {
+      const suggested = Math.max(Number(p.reorderPoint) * 2 - p.qty, 1);
+      return `<tr class="${isOut(p) ? "out" : "low"}">
+        <td><input type="checkbox" data-action="reorderCheck" data-id="${p.id}" ${reorderSel.has(p.id) ? "checked" : ""}></td>
+        <td><div class="pname">${esc(p.name)}</div><div class="psku">${esc(p.sku || "")}</div></td>
+        <td><b>${p.qty}</b></td><td>${p.reorderPoint}</td><td>${suggested}</td>
+        <td class="mono">${esc(p.tvhPartNo || "—")}</td></tr>`;
+    }).join("")}</tbody></table></div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn primary" data-action="genTVH">Generate TVH order CSV</button>
+      <button class="btn" data-action="selectLow">Select all</button>
+    </div>
+    <p class="muted" style="margin-top:8px">${reorderSel.size} selected</p>`;
+  el.innerHTML = html;
+}
+function genTVH(){
+  const picked = state.parts.filter(p => reorderSel.has(p.id));
+  if (!picked.length){ toast("Tick at least one part first"); return; }
+  const rows = [["TVH Part Number", "Description", "Qty", "Notes"]];
+  picked.forEach(p => rows.push([
+    p.tvhPartNo || p.sku || "", p.name, Math.max(Number(p.reorderPoint) * 2 - p.qty, 1),
+    p.tvhPartNo ? "" : "NO TVH # — internal SKU used"
+  ]));
+  const csv = toCSV(rows);
+  openModal("TVH order CSV", `
+    <p class="muted" style="margin-top:0">${picked.length} lines. Download and upload via TVH, or email to your TVH rep.</p>
+    <textarea class="csvout" readonly>${esc(csv)}</textarea>`,
+    `<button class="btn" data-action="closeModal">Close</button>
+     <button class="btn" data-action="copyText">Copy</button>
+     <button class="btn primary" data-action="dlText" data-name="TVH_order_${new Date().toISOString().slice(0,10)}.csv">Download CSV</button>`,
+    null, true, csv);
+}
+
+/* ================= data ================= */
+function renderData(){
+  const el = document.getElementById("view-data");
+  el.innerHTML = `
+    <div class="grid2">
+      <div class="card"><div class="cardhead">Backup & transfer</div>
+        <div style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <button class="btn" data-action="exportJSON">⬇ Export all data (JSON)</button>
+          <button class="btn" data-action="exportPartsCSV">⬇ Export parts (CSV)</button>
+          <label class="btn" style="justify-content:center">⬆ Import JSON backup
+            <input type="file" accept="application/json" data-action="importJSON" style="display:none"></label>
+          <p class="muted" style="margin:0">Data lives in this browser (localStorage). Export regularly, or import on another device to move.</p>
+        </div></div>
+      <div class="card"><div class="cardhead">Integrations</div>
+        <div style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <p style="margin:0">✅ <b>TVH</b> — reorder CSV generator (live ordering needs TVH Exchange API credentials)</p>
+          <p style="margin:0">✅ <b>QuickBooks</b> — per-job invoice line-item CSV export</p>
+          <p style="margin:0">✅ <b>monday.com</b> — job ↔ item URL links (live sync needs a monday.com API token)</p>
+        </div></div>
+      <div class="card"><div class="cardhead">Demo / reset</div>
+        <div style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <button class="btn" data-action="loadDemo">Load demo data (adds sample parts/jobs)</button>
+          <button class="btn danger" data-action="wipe">🗑 Wipe ALL data</button>
+        </div></div>
+    </div>`;
+}
+
+/* ================= demo ================= */
+function loadDemo(){
+  if (state.parts.length && !confirm("This adds demo data on top of your existing data. Continue?")) return;
+  const D = [
+    ["Hydraulic Filter HF-20x10","FLT-2010","4234123","Filters","A-3-12",4,10,8.50,14.95],
+    ["Hydraulic Oil ISO 46 (5 gal)","OIL-46-5G","","Fluids","B-1-1",6,8,42.00,69.00],
+    ["Solid Forklift Tire 8.25-15","TIRE-825","5129384","Tires","YARD-1",2,4,118.00,189.00],
+    ["Hydraulic Hose 1/2\" (per ft)","HOSE-12","","Hydraulics","C-2-4",140,100,3.10,5.50],
+    ["Mast Roller Pair","ROLL-MP","3348120","Forklift Parts","A-1-2",3,6,24.00,39.95],
+    ["Alternator 12V 45A","ALT-45","","Electrical","S-1-1",1,2,86.00,139.00],
+    ["Water Pump WP-22","WP-22","2904117","Engine","S-1-4",0,2,54.00,89.00],
+    ["LED Work Light Bar","LED-40","","Electrical","B-4-2",12,6,18.00,32.00],
+    ["Brake Caliper (reman)","CAL-112","","Brakes","S-2-1",2,2,74.00,119.00],
+    ["M8 Bolt Assortment Kit","KIT-M8","","Fasteners","D-1-1",9,5,12.00,21.00],
+  ];
+  const parts = D.map((d, i) => ({ id: uid(), name: d[0], sku: d[1], tvhPartNo: d[2], category: d[3],
+    location: d[4], qty: d[5], reorderPoint: d[6], unitCost: d[7], sellPrice: d[8], supplier: "TVH",
+    notes: "", createdAt: daysAgo(30 - i), updatedAt: daysAgo(30 - i) }));
+  const jobs = [
+    { id: uid(), number: "JOB-1042", name: "Forklift 12 — 250hr service", customer: "Delta Rentals", status: "open", mondayUrl: "" },
+    { id: uid(), number: "JOB-1043", name: "Hydraulic hose replacement", customer: "City of Fresno", status: "open", mondayUrl: "" },
+    { id: uid(), number: "JOB-1039", name: "Tire change — yard tractor", customer: "Harbor Logistics", status: "done", mondayUrl: "" },
+  ];
+  const movs = [
+    { partId: parts[0].id, type: "out", qty: 2, reason: "Used on job", jobId: jobs[0].id, ts: daysAgo(2) },
+    { partId: parts[1].id, type: "out", qty: 1, reason: "Used on job", jobId: jobs[0].id, ts: daysAgo(2) },
+    { partId: parts[2].id, type: "in", qty: 4, reason: "Received", ts: daysAgo(5) },
+    { partId: parts[3].id, type: "out", qty: 25, reason: "Used on job", jobId: jobs[1].id, ts: daysAgo(1) },
+    { partId: parts[6].id, type: "out", qty: 2, reason: "Used on job", jobId: jobs[2].id, ts: daysAgo(6) },
+    { partId: parts[2].id, type: "out", qty: 2, reason: "Used on job", jobId: jobs[2].id, ts: daysAgo(6) },
+  ].map(m => ({ id: uid(), signedDelta: m.type === "out" ? -m.qty : m.qty, ...m }));
+  state.parts.push(...parts);
+  state.jobs.push(...jobs);
+  state.movements.push(...movs);
+  save(); render(); showView("dashboard");
+  toast("Demo data loaded");
+}
+
+/* ================= modal ================= */
+let modalFormName = null, modalPendingText = "";
+function openModal(title, body, footer, formName, wide, pendingText){
+  modalFormName = formName || null;
+  modalPendingText = pendingText || "";
+  document.getElementById("modal").className = "modal" + (wide ? " wide" : "");
+  document.getElementById("modal").innerHTML = `
+    <div class="mhead"><h2>${title}</h2><button class="xbtn" data-action="closeModal">✕</button></div>
+    <div class="mbody">${body}</div>
+    ${footer ? `<div class="mfoot">${footer}</div>` : ""}`;
+  document.getElementById("overlay").classList.add("show");
+}
+function closeModal(){
+  document.getElementById("overlay").classList.remove("show");
+  modalFormName = null; modalPendingText = "";
+}
+
+/* ================= events ================= */
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-action]");
+  if (!t) return;
+  const a = t.dataset.action, id = t.dataset.id;
+  if (a === "nav") { showView(t.dataset.view); return; }
+  switch (a){
+    case "closeModal": closeModal(); break;
+    case "newPart": partModal(); break;
+    case "editPart": partModal(id); break;
+    case "adjust": adjustModal(id); break;
+    case "inc": case "dec": {
+      const p = partById(id); if (!p) break;
+      const delta = a === "inc" ? 1 : -1;
+      p.qty = Math.max(0, p.qty + delta); p.updatedAt = Date.now();
+      state.movements.push({ id: uid(), partId: id, type: delta > 0 ? "in" : "out", qty: 1,
+        signedDelta: delta, reason: delta > 0 ? "Quick add" : "Quick remove", ts: Date.now() });
+      save(); render();
+      break;
+    }
+    case "delPart": {
+      const p = partById(id); if (!p) break;
+      if (!confirm(`Delete "${p.name}"? Its movement history stays in the log.`)) break;
+      state.parts = state.parts.filter(x => x.id !== id);
+      save(); render(); toast("Part deleted");
+      break;
+    }
+    case "newJob": jobModal(); break;
+    case "editJob": closeModal(); jobModal(id); break;
+    case "viewJob": e.preventDefault(); jobDetail(id); break;
+    case "delJob": {
+      const j = jobById(id); if (!j) break;
+      if (!confirm(`Delete job ${j.number}?`)) break;
+      state.jobs = state.jobs.filter(x => x.id !== id);
+      save(); render(); toast("Job deleted");
+      break;
+    }
+    case "exportQBO": exportQBO(id); break;
+    case "selectLow": {
+      state.parts.filter(isLow).forEach(p => reorderSel.add(p.id));
+      render(); break;
+    }
+    case "genTVH": genTVH(); break;
+    case "copyText":
+      navigator.clipboard?.writeText(modalPendingText)
+        .then(() => toast("Copied to clipboard"))
+        .catch(() => toast("Copy failed — select the text manually"));
+      break;
+    case "dlText": download(t.dataset.name, modalPendingText); break;
+    case "exportJSON":
+      download(`shopstock_backup_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(state, null, 2), "application/json");
+      break;
+    case "exportPartsCSV": {
+      const rows = [["Name","SKU","TVH Part #","Category","Location","Qty","Reorder Point","Unit Cost","Sell Price","Supplier","Notes"]];
+      state.parts.forEach(p => rows.push([p.name,p.sku,p.tvhPartNo,p.category,p.location,p.qty,p.reorderPoint,p.unitCost,p.sellPrice,p.supplier,p.notes]));
+      download("shopstock_parts.csv", toCSV(rows));
+      break;
+    }
+    case "loadDemo": loadDemo(); break;
+    case "wipe":
+      if (confirm("Wipe ALL inventory data? This cannot be undone. Export a backup first if unsure.")){
+        state = { parts: [], movements: [], jobs: [], seeded: false };
+        reorderSel.clear(); save(); render(); toast("All data wiped");
+      }
+      break;
+  }
+});
+
+document.addEventListener("submit", e => {
+  const form = e.target.closest("form[data-form]");
+  if (!form) return;
+  e.preventDefault();
+  ({ part: submitPart, adjust: submitAdjust, job: submitJob }[form.dataset.form] || (() => {}))(form);
+});
+
+document.addEventListener("input", e => {
+  if (e.target.id === "partSearch"){ filters.q = e.target.value; renderPartsTable(); }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "catFilter"){ filters.cat = t.value; renderPartsTable(); }
+  if (t.id === "lowOnly"){ filters.low = t.checked; renderPartsTable(); }
+  if (t.dataset.action === "reorderCheck"){
+    t.checked ? reorderSel.add(t.dataset.id) : reorderSel.delete(t.dataset.id);
+    renderReorder();
+  }
+  if (t.dataset.action === "importJSON"){
+    const file = t.files?.[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const s = JSON.parse(reader.result);
+        if (!Array.isArray(s.parts)) throw new Error("not a ShopStock backup");
+        if (!confirm(`Import backup with ${s.parts.length} parts, ${s.jobs?.length || 0} jobs, ${s.movements?.length || 0} movements?\nThis REPLACES current data.`)) return;
+        state = { parts: s.parts || [], movements: s.movements || [], jobs: s.jobs || [], seeded: false };
+        reorderSel.clear(); save(); render(); toast("Backup imported");
+      }catch(err){ toast("Import failed: " + err.message); }
+    };
+    reader.readAsText(file);
+    t.value = "";
+  }
+});
+
+document.getElementById("overlay").addEventListener("click", e => {
+  if (e.target.id === "overlay") closeModal();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeModal();
+});
+
+/* ================= init ================= */
+(function storageCheck(){
+  try{ localStorage.setItem("__ss_t","1"); localStorage.removeItem("__ss_t"); }
+  catch(e){
+    const b = document.createElement("div");
+    b.style.cssText = "background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:10px 16px;font-weight:600";
+    b.textContent = "⚠ Browser storage is blocked for this page — changes won't be saved after closing. Serve this file from a web server (or allow storage for file:// pages) to enable saving.";
+    document.querySelector("main").prepend(b);
+  }
+})();
+showView("dashboard");
+</script>
+</body>
+</html>
